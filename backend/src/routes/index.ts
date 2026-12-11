@@ -15,6 +15,11 @@ import {
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { upload } from '../middleware/upload.js';
 import { cacheMiddleware, clearCache } from '../middleware/cache.js';
+import {
+  verifyCertificate, getCertificateMeta, listCertificates, createCertificate, bulkCreateCertificates,
+  revokeCertificate, reissueCertificate, downloadCertificatePdf, downloadCertificatesZip,
+  emailCertificate, emailCertificatesBulk, emailQueueStatus,
+} from '../certificates/controller.js';
 
 const router = Router();
 
@@ -97,6 +102,21 @@ router.get('/media', getMediaFiles);
 router.delete('/media/:id', authenticateToken, requireAdmin, deleteMediaFile);
 
 // --- Dashboard & System Logs ---
+// Certificates: one public, read-only check; everything else is admin-only
+router.get('/certificates/verify/:code', verifyCertificate);
+router.get('/certificates/meta', authenticateToken, requireAdmin, getCertificateMeta);
+router.get('/certificates/email/status', authenticateToken, requireAdmin, emailQueueStatus);
+router.get('/certificates', authenticateToken, requireAdmin, listCertificates);
+router.post('/certificates', authenticateToken, requireAdmin, createCertificate);
+router.post('/certificates/bulk', authenticateToken, requireAdmin, bulkCreateCertificates);
+router.post('/certificates/zip', authenticateToken, requireAdmin, downloadCertificatesZip);
+router.post('/certificates/email', authenticateToken, requireAdmin, emailCertificatesBulk);
+router.get('/certificates/:id/pdf', authenticateToken, requireAdmin, downloadCertificatePdf);
+router.post('/certificates/:id/revoke', authenticateToken, requireAdmin, revokeCertificate);
+router.post('/certificates/:id/reissue', authenticateToken, requireAdmin, reissueCertificate);
+router.post('/certificates/:id/email', authenticateToken, requireAdmin, emailCertificate);
+
+// Dashboard
 router.get('/dashboard/statistics', authenticateToken, requireAdmin, getDashboardStats);
 router.get('/dashboard/activity', authenticateToken, requireAdmin, getActivityLogs);
 

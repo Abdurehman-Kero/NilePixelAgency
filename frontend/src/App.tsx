@@ -89,6 +89,8 @@ import { CareersCMS } from './pages/admin/CareersCMS';
 import { MediaCMS } from './pages/admin/MediaCMS';
 import { SettingsCMS } from './pages/admin/SettingsCMS';
 import { ActivityLogsCMS } from './pages/admin/ActivityLogsCMS';
+import { CertificatesCMS } from './pages/admin/CertificatesCMS';
+import { VerifyCertificate } from './pages/public/VerifyCertificate';
 
 // Protected Route Guard
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -136,6 +138,8 @@ export function App() {
  <Route path="/contact" element={<PublicLayout><ContactPage /></PublicLayout>} />
  <Route path="/privacy-policy" element={<PublicLayout><PrivacyPolicy /></PublicLayout>} />
  <Route path="/terms" element={<PublicLayout><TermsOfService /></PublicLayout>} />
+ <Route path="/verify" element={<PublicLayout><VerifyCertificate /></PublicLayout>} />
+ <Route path="/verify/:code" element={<PublicLayout><VerifyCertificate /></PublicLayout>} />
 
  {/* Admin CMS Authentication */}
  <Route path="/admin/login" element={<PageTransition><AdminLogin /></PageTransition>} />
@@ -153,6 +157,7 @@ export function App() {
  <Route path="/admin/media" element={<ProtectedRoute><MediaCMS /></ProtectedRoute>} />
  <Route path="/admin/settings" element={<ProtectedRoute><SettingsCMS /></ProtectedRoute>} />
  <Route path="/admin/activity" element={<ProtectedRoute><ActivityLogsCMS /></ProtectedRoute>} />
+ <Route path="/admin/certificates" element={<ProtectedRoute><CertificatesCMS /></ProtectedRoute>} />
 
  {/* Fallback */}
  <Route path="*" element={<Navigate to="/" replace />} />

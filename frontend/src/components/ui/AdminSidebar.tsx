@@ -13,8 +13,7 @@ import {
  Image,
  Settings,
  Activity,
- Tags
-} from 'lucide-react';
+ Tags, Award } from 'lucide-react';
 
 import { X } from 'lucide-react';
 
@@ -34,6 +33,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen = false, onCl
  { name: 'Testimonials', path: '/admin/testimonials', icon: Star },
  { name: 'Contacts', path: '/admin/contacts', icon: Mail },
  { name: 'Careers & Jobs', path: '/admin/careers', icon: Briefcase },
+ { name: 'Certificates', path: '/admin/certificates', icon: Award },
  { name: 'Media Asset Library', path: '/admin/media', icon: Image },
  { name: 'Settings', path: '/admin/settings', icon: Settings },
  { name: 'Audit Logs', path: '/admin/activity', icon: Activity },

@@ -338,6 +338,27 @@ export const initDatabase = async () => {
       )
     `);
 
+    // Bootcamp / course completion certificates. Dates are kept as YYYY-MM-DD text to avoid time-zone shifts.
+    await run(`
+      CREATE TABLE IF NOT EXISTS certificates (
+        id SERIAL PRIMARY KEY,
+        code TEXT UNIQUE NOT NULL,
+        recipient_name TEXT NOT NULL,
+        recipient_email TEXT,
+        program_key TEXT NOT NULL,
+        cohort TEXT NOT NULL,
+        start_date TEXT,
+        end_date TEXT,
+        status TEXT NOT NULL DEFAULT 'valid',
+        revoked_reason TEXT,
+        revoked_at TIMESTAMP,
+        replaced_by TEXT,
+        emailed_at TIMESTAMP,
+        issued_by INTEGER,
+        issued_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
     const admin = await getOne(`SELECT * FROM users WHERE email = $1`, ['admin@nilepixel.com']);
     if (!admin) {
       const passwordHash = await bcrypt.hash('Admin@123', 10);

@@ -4,7 +4,7 @@ import jwt from 'jsonwebtoken';
 import { query, getOne, run } from '../config/database.js';
 import { AuthRequest } from '../middleware/auth.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'nilepixel_super_secret_jwt_key_2026';
+import { JWT_SECRET } from '../config/secrets.js';
 
 // Helper for formatted success response
 const sendSuccess = (res: Response, message: string, data: any = null, status = 200) => {
@@ -17,7 +17,7 @@ const sendSuccess = (res: Response, message: string, data: any = null, status = 
 };
 
 // Helper for audit logging
-const logActivity = async (userId: number | null, email: string | null, action: string, module: string, details: string, ip: string = '127.0.0.1') => {
+export const logActivity = async (userId: number | null, email: string | null, action: string, module: string, details: string, ip: string = '127.0.0.1') => {
   try {
     await run(`INSERT INTO activity_logs (user_id, user_email, action, module, details, ip_address) VALUES (?, ?, ?, ?, ?, ?)`,
       [userId, email, action, module, details, ip]);
