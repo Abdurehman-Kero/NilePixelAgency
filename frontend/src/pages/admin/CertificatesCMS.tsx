@@ -27,6 +27,7 @@ interface Meta {
   programs: { key: string; title: string; defaultCohort: string; defaultStart: string; defaultEnd: string }[];
   cohorts: string[];
   signer: { name: string; title: string; organization: string };
+  signers?: { name: string; title: string }[];
   verifyBase: string;
   emailConfigured: boolean;
 }
@@ -473,7 +474,7 @@ const IssueModal: React.FC<{ meta: Meta; onClose: () => void; onDone: (c: Certif
           <input type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" />
         </div>
         <ProgramFields meta={meta} value={program} onChange={setProgram} />
-        <p className="text-[11px] text-[#5B6B82]">Signed by {meta.signer.name}, {meta.signer.title}. The issue date is today.</p>
+        <p className="text-[11px] text-[#5B6B82]">Signed by {(meta.signers?.length ? meta.signers : [meta.signer]).map((s) => `${s.name} (${s.title})`).join(' and ')}. The issue date is today.</p>
         {error && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-xs text-red-300">{error}</p>}
         <div className="flex justify-end gap-2 pt-1">
           <button type="button" onClick={onClose} className={btnGhost}>Cancel</button>

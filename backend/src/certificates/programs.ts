@@ -13,8 +13,10 @@ export interface ProgramTemplate {
   defaultCohort: string;
   defaultStart: string; // YYYY-MM-DD
   defaultEnd: string; // YYYY-MM-DD
-  /** Paragraphs of the certificate body; each is a list of plain and bold runs. */
-  body: (c: { name: string; firstName: string; cohort: string; dates: string }) => Segment[][];
+  /** The line between the recipient's name and the programme title. */
+  completionLine: string;
+  /** The certificate's closing paragraph, as plain and bold runs. */
+  body: (c: { name: string; firstName: string; cohort: string; dates: string }) => Segment[];
 }
 
 export const PROGRAMS: Record<string, ProgramTemplate> = {
@@ -24,36 +26,40 @@ export const PROGRAMS: Record<string, ProgramTemplate> = {
     defaultCohort: 'Cohort A',
     defaultStart: '2026-11-07',
     defaultEnd: '2026-11-09',
-    body: ({ name, firstName, cohort, dates }) => [
-      [
-        { text: 'This certificate is awarded to ' },
-        { text: name, bold: true },
-        { text: ' in recognition of the successful completion of the free 3-day ' },
-        { text: 'AI Web Development Bootcamp', bold: true },
-        { text: ` (${cohort}), delivered live online by ` },
-        { text: 'NilePixel Technologies', bold: true },
-        { text: ` ${dates}.` },
-      ],
-      [
-        { text: `Over three live sessions, ${firstName} learned how full-stack web applications are built, practised prompt engineering with AI tools including ` },
-        { text: 'Bolt.new, Lovable and v0', bold: true },
-        { text: ', and built and deployed a real website using ' },
-        { text: 'Supabase and Vercel', bold: true },
-        { text: '.' },
-      ],
-      [{ text: `We wish ${name} continued success in all future learning and professional endeavours.` }],
+    completionLine: 'has successfully completed all live sessions of the',
+    body: () => [
+      { text: 'In recognition of successfully completing hands-on training in building\nand deploying full-stack web applications with modern AI tools.' },
     ],
   },
 };
 
 export const DEFAULT_PROGRAM = 'ai-web-bootcamp';
 
-/** Who signs every certificate. Put a transparent PNG at assets/signature.png to replace the typed signature. */
-export const SIGNER = {
-  name: 'Abdurehman Kero',
-  title: 'General Manager',
-  organization: 'NilePixel Technologies',
-};
+export interface Signer {
+  name: string;
+  title: string;
+  /** Transparent PNG in assets/signatures; a typed signature is drawn when the file is missing. */
+  signatureFile: string;
+}
+
+export const ORGANIZATION = 'NilePixel Technologies';
+
+/** Who signs every certificate, left to right. */
+export const SIGNERS: Signer[] = [
+  {
+    name: 'Abdurehman Kero',
+    title: 'Co-Founder & General Manager',
+    signatureFile: 'abdurehman-kero.png',
+  },
+  {
+    name: 'Miftah Yebrahim',
+    title: 'Co-Founder & Head of Marketing',
+    signatureFile: 'miftah-yebrahim.png',
+  },
+];
+
+/** The main signatory, used in emails. */
+export const SIGNER = { name: SIGNERS[0].name, title: SIGNERS[0].title, organization: ORGANIZATION };
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 

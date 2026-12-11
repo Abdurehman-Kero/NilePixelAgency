@@ -3,7 +3,7 @@ import path from 'path';
 import { Writable } from 'stream';
 import PDFDocument from 'pdfkit';
 import QRCode from 'qrcode';
-import { PROGRAMS, SIGNER, formatDate, formatRange, type Segment } from './programs.js';
+import { PROGRAMS, SIGNERS, ORGANIZATION, formatRange } from './programs.js';
 
 export interface CertificateData {
   code: string;
@@ -19,13 +19,14 @@ export const PUBLIC_SITE_URL = (process.env.PUBLIC_SITE_URL || 'https://nilepixe
 export const verifyUrl = (code: string) => `${PUBLIC_SITE_URL}/verify/${encodeURIComponent(code)}`;
 
 // Brand colours, matching the public site
-const INK = '#1f2a44';
-const BODY = '#46506a';
-const MUTED = '#8791a7';
-const ACCENT = '#f5821f';
-const ACCENT_DARK = '#b8580f';
-const NIGHT = '#14161b';
-const RING = '#eef1f7';
+const INK = '#1a2747';
+const BODY = '#3f4a63';
+const ACCENT = '#ef7a16';
+const LINE = '#eba352'; // gold-orange frame and rules
+const DIVIDER = '#8a93b5';
+const PAPER = '#fdfaf4';
+const WAVE = '#f1e9dc';
+const SIGN_INK = '#1a2a6c';
 
 // The NilePixel "NP" monogram (same paths as the site logo), drawn in a 785 x 515 box
 const MARK_PATHS = [
@@ -44,15 +45,17 @@ const FONTS = {
   bold: 'Poppins-Bold.ttf',
   extrabold: 'Poppins-ExtraBold.ttf',
   script: 'GreatVibes-Regular.ttf',
+  serif: 'PlayfairDisplay-Regular.ttf',
+  serifBold: 'PlayfairDisplay-Bold.ttf',
+  serifItalic: 'PlayfairDisplay-Italic.ttf',
+  serifSemi: 'PlayfairDisplay-SemiBold.ttf',
 } as const;
 
-const toIsoDate = (v: string | Date) => (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
-
-function drawMark(doc: PDFKit.PDFDocument, x: number, y: number, height: number) {
+function drawMark(doc: PDFKit.PDFDocument, x: number, y: number, height: number, color = INK, accent = ACCENT) {
   const s = height / 515;
   doc.save().translate(x, y).scale(s).translate(-250, -380);
-  for (const d of MARK_PATHS) doc.path(d).fill(INK);
-  doc.roundedRect(775, 754, 123, 127, 8).fill(ACCENT);
+  for (const d of MARK_PATHS) doc.path(d).fill(color);
+  doc.roundedRect(775, 754, 123, 127, 8).fill(accent);
   doc.restore();
   return (785 * s); // drawn width
 }
@@ -61,69 +64,6 @@ function drawMark(doc: PDFKit.PDFDocument, x: number, y: number, height: number)
 function spacedCentered(doc: PDFKit.PDFDocument, text: string, cx: number, y: number, spacing: number) {
   const w = doc.widthOfString(text, { characterSpacing: spacing }) - spacing;
   doc.text(text, cx - w / 2, y, { characterSpacing: spacing, lineBreak: false });
-}
-
-/**
- * Centred paragraph with mixed regular and bold words. pdfkit's own `continued` text misplaces
- * runs when centred lines change font, so words are measured, wrapped and drawn here.
- */
-function paragraph(doc: PDFKit.PDFDocument, runs: Segment[], x: number, y: number, width: number, size: number) {
-  const lineHeight = size * 1.62;
-  const words: { text: string; bold: boolean; w: number }[] = [];
-  for (const r of runs) {
-    doc.font(r.bold ? 'semibold' : 'regular').fontSize(size);
-    for (const piece of r.text.split(/(?<= )/)) {
-      if (!piece) continue;
-            words.push({ text: piece, bold: !!r.bold, w: doc.widthOfString(piece) });
-    }
-  }
-  const spaceW = () => doc.font('regular').fontSize(size).widthOfString(' ');
-  const lines: typeof words[] = [];
-  let line: typeof words = [];
-  let lineW = 0;
-  for (const w of words) {
-    const trimmedW = w.text.endsWith(' ') ? w.w - spaceW() : w.w;
-    if (line.length && lineW + trimmedW > width) {
-      lines.push(line);
-      line = [];
-      lineW = 0;
-    }
-    line.push(w);
-    lineW += w.w;
-  }
-  if (line.length) lines.push(line);
-
-  for (const l of lines) {
-    const last = l[l.length - 1];
-    const total = l.reduce((sum, w) => sum + w.w, 0) - (last.text.endsWith(' ') ? spaceW() : 0);
-    let cx = x + (width - total) / 2;
-    for (const w of l) {
-      doc.font(w.bold ? 'semibold' : 'regular').fontSize(size).fillColor(w.bold ? INK : BODY);
-      doc.text(w.text, cx, y, { lineBreak: false });
-      cx += w.w;
-    }
-    y += lineHeight;
-  }
-  return y;
-}
-
-/** Text placed character by character around a circle, reading clockwise from the top. */
-function ringText(doc: PDFKit.PDFDocument, text: string, cx: number, cy: number, r: number, size: number) {
-  doc.font('semibold').fontSize(size).fillColor(INK);
-  const total = doc.widthOfString(text);
-  const circumference = 2 * Math.PI * r;
-  const spare = Math.max(0, circumference - total) / text.length;
-  let angle = -Math.PI / 2;
-  for (const ch of text) {
-    const w = doc.widthOfString(ch) + spare;
-    const mid = angle + (w / 2) / r;
-    const px = cx + r * Math.cos(mid);
-    const py = cy + r * Math.sin(mid);
-    doc.save().translate(px, py).rotate((mid * 180) / Math.PI + 90);
-    doc.text(ch, -doc.widthOfString(ch) / 2, -size * 0.75, { lineBreak: false });
-    doc.restore();
-    angle += w / r;
-  }
 }
 
 function drawQr(doc: PDFKit.PDFDocument, text: string, cx: number, cy: number, size: number) {
@@ -140,6 +80,115 @@ function drawQr(doc: PDFKit.PDFDocument, text: string, cx: number, cy: number, s
   doc.fill(INK);
 }
 
+/** Fine wavy guilloche lines across the page, like security paper. */
+function guilloche(doc: PDFKit.PDFDocument, W: number, H: number) {
+  doc.save().lineWidth(0.35).strokeColor(WAVE);
+  for (let y = -10, i = 0; y < H + 10; y += 7, i++) {
+    for (let x = 0; x <= W; x += 6) {
+      const py = y + 2.4 * Math.sin(x / 42 + i * 0.4) + 1.1 * Math.sin(x / 19 - i * 0.3);
+      if (x === 0) doc.moveTo(x, py);
+      else doc.lineTo(x, py);
+    }
+    doc.stroke();
+  }
+  doc.restore();
+}
+
+/** Scroll flourish for the top-left corner; other corners are drawn mirrored. */
+function flourish(doc: PDFKit.PDFDocument, x: number, y: number, sx: 1 | -1, sy: 1 | -1) {
+  doc.save().translate(x, y).scale(sx, sy).lineWidth(0.9).strokeColor(LINE).lineCap('round');
+  const half = (swap: boolean) => {
+    const P = (a: number, b: number): [number, number] => (swap ? [b, a] : [a, b]);
+    const m = (...p: [number, number]) => doc.moveTo(...p);
+    const c = (a: [number, number], b: [number, number], d: [number, number]) => doc.bezierCurveTo(a[0], a[1], b[0], b[1], d[0], d[1]);
+    m(...P(7, 7));
+    c(P(13, 3), P(22, 3), P(27, 7));
+    c(P(31, 10.5), P(28, 15.5), P(24, 13.5));
+    c(P(21.5, 12), P(22.5, 8.8), P(25, 9.2));
+    doc.stroke();
+    m(...P(27, 7));
+    c(P(32, 4), P(38, 4.5), P(42, 6));
+    doc.stroke();
+    doc.circle(...P(45, 6.4), 0.9).fill(LINE);
+  };
+  half(false);
+  half(true);
+  // centre leaf
+  doc.moveTo(7, 7).bezierCurveTo(10, 10, 15, 11, 18, 18).bezierCurveTo(11, 15, 10, 10, 7, 7).fillAndStroke(LINE, LINE);
+  doc.circle(5, 5, 1.6).fill(LINE);
+  doc.restore();
+}
+
+function star(doc: PDFKit.PDFDocument, cx: number, cy: number, r: number, color: string) {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 ? r * 0.42 : r;
+    pts.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]);
+  }
+  doc.polygon(...pts).fill(color);
+}
+
+/** Gold medal with ribbons, the NP mark, "CERTIFIED" and three stars. */
+function medal(doc: PDFKit.PDFDocument, cx: number, cy: number, r: number) {
+  const tail = (dir: 1 | -1) => {
+    const x0 = cx + dir * r * 0.12;
+    const yTop = cy + r * 0.35;
+    const yBot = cy + r * 1.75;
+    const xb = cx + dir * r * 0.95;
+    const g = doc.linearGradient(x0, yTop, xb, yBot);
+    g.stop(0, '#f2b35a').stop(1, '#d9821f');
+    doc.polygon(
+      [x0, yTop],
+      [x0 + dir * r * 0.5, yTop - r * 0.05],
+      [xb, yBot - r * 0.1],
+      [xb - dir * r * 0.25, yBot - r * 0.32],
+      [xb - dir * r * 0.5, yBot + r * 0.05],
+    ).fill(g);
+  };
+  tail(-1);
+  tail(1);
+
+  const pts: [number, number][] = [];
+  const n = 36;
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i / (n * 2)) * Math.PI * 2;
+    const rr = i % 2 ? r * 0.93 : r;
+    pts.push([cx + rr * Math.cos(a), cy + rr * Math.sin(a)]);
+  }
+  const g = doc.radialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.05, cx, cy, r * 1.05);
+  g.stop(0, '#ffe0a3').stop(0.5, '#f0a640').stop(1, '#c97614');
+  doc.polygon(...pts).fill(g);
+  const g2 = doc.radialGradient(cx - r * 0.25, cy - r * 0.3, r * 0.05, cx, cy, r * 0.8);
+  g2.stop(0, '#f3b457').stop(1, '#c97a1a');
+  doc.circle(cx, cy, r * 0.8).fill(g2);
+  doc.circle(cx, cy, r * 0.8).lineWidth(0.9).strokeColor('#fff4dc').stroke();
+  doc.circle(cx, cy, r * 0.72).lineWidth(0.4).strokeColor('#fff4dc').stroke();
+  const mh = r * 0.38;
+  const mw = (785 / 515) * mh;
+  drawMark(doc, cx - mw / 2, cy - r * 0.46, mh, '#ffffff', '#ffffff');
+  doc.font('semibold').fontSize(r * 0.17).fillColor('#ffffff');
+  spacedCentered(doc, 'CERTIFIED', cx, cy + r * 0.03, r * 0.02);
+  for (const dx of [-1, 0, 1]) star(doc, cx + dx * r * 0.17, cy + r * 0.42, r * 0.06, '#ffffff');
+}
+
+function drawSigner(doc: PDFKit.PDFDocument, dir: string, s: (typeof SIGNERS)[number], x: number, lineY: number) {
+  const file = path.join(dir, 'signatures', s.signatureFile);
+  if (fs.existsSync(file)) {
+    doc.image(file, x - 75, lineY - 60, { fit: [150, 56], align: 'center', valign: 'bottom' });
+  } else {
+    doc.font('script').fontSize(25).fillColor(SIGN_INK);
+    doc.text(s.name, x - doc.widthOfString(s.name) / 2, lineY - 38, { lineBreak: false });
+  }
+  doc.moveTo(x - 98, lineY).lineTo(x + 98, lineY).lineWidth(0.8).strokeColor(LINE).stroke();
+  doc.font('serifBold').fontSize(12).fillColor(INK);
+  doc.text(s.name, x - doc.widthOfString(s.name) / 2, lineY + 7, { lineBreak: false });
+  doc.font('serifItalic').fontSize(9.4).fillColor(BODY);
+  doc.text(s.title, x - doc.widthOfString(s.title) / 2, lineY + 24, { lineBreak: false });
+  doc.font('regular').fontSize(8.6).fillColor(INK);
+  doc.text(ORGANIZATION, x - doc.widthOfString(ORGANIZATION) / 2, lineY + 39, { lineBreak: false });
+}
+
 /** Writes a certificate PDF to `out` and returns the document so callers can await 'end'. */
 export function renderCertificate(cert: CertificateData, out: NodeJS.WritableStream) {
   const program = PROGRAMS[cert.program_key];
@@ -151,7 +200,7 @@ export function renderCertificate(cert: CertificateData, out: NodeJS.WritableStr
     margin: 0,
     info: {
       Title: `Certificate of Completion – ${cert.recipient_name}`,
-      Author: SIGNER.organization,
+      Author: ORGANIZATION,
       Subject: `${program.title}, ${cert.cohort}`,
       Keywords: cert.code,
     },
@@ -164,107 +213,92 @@ export function renderCertificate(cert: CertificateData, out: NodeJS.WritableStr
   const W = doc.page.width; // 841.89
   const H = doc.page.height; // 595.28
   const cx = W / 2;
+  const centred = (text: string, y: number) => doc.text(text, cx - doc.widthOfString(text) / 2, y, { lineBreak: false });
 
-  // Background: faint concentric rings, echoing the site's hero
-  doc.lineWidth(0.6).strokeColor(RING);
-  for (let r = 40; r < 900; r += 14) doc.circle(W * 0.86, H * 0.18, r).stroke();
-  for (let r = 40; r < 700; r += 14) doc.circle(W * 0.1, H * 0.95, r).stroke();
-  doc.rect(0, 0, W, H).fillOpacity(0.55).fill('#ffffff').fillOpacity(1);
-
-  // Top and bottom bands: night with an orange stripe
-  doc.rect(0, 0, W, 26).fill(NIGHT);
-  doc.rect(0, 26, W, 6).fill(ACCENT);
-  doc.rect(0, H - 32, W, 6).fill(ACCENT);
-  doc.rect(0, H - 26, W, 26).fill(NIGHT);
+  // Paper and frame
+  doc.rect(0, 0, W, H).fill(PAPER);
+  guilloche(doc, W, H);
+  doc.rect(14, 14, W - 28, H - 28).lineWidth(1.6).strokeColor(LINE).stroke();
+  doc.rect(20, 20, W - 40, H - 40).lineWidth(0.6).strokeColor(LINE).stroke();
+  flourish(doc, 24, 24, 1, 1);
+  flourish(doc, W - 24, 24, -1, 1);
+  flourish(doc, 24, H - 24, 1, -1);
+  flourish(doc, W - 24, H - 24, -1, -1);
 
   // Brand lock-up
-  doc.font('semibold').fontSize(15);
+  doc.font('semibold').fontSize(27);
   const wordW = doc.widthOfString('NilePixel');
-  const markH = 24;
+  const markH = 40;
   const markW = (785 / 515) * markH;
-  const groupW = markW + 8 + wordW;
+  const groupW = markW + 12 + wordW;
   const gx = cx - groupW / 2;
-  drawMark(doc, gx, 50, markH);
-  doc.fillColor(INK).text('Nile', gx + markW + 8, 49, { continued: true, lineBreak: false }).fillColor(ACCENT).text('Pixel', { lineBreak: false });
-  doc.font('medium').fontSize(5.6).fillColor(MUTED);
-  doc.text('TECHNOLOGIES', gx + markW + 8.5, 67, { characterSpacing: 2.2, lineBreak: false });
+  drawMark(doc, gx, 42, markH);
+  doc.fillColor(INK).text('Nile', gx + markW + 12, 39, { continued: true, lineBreak: false }).fillColor(ACCENT).text('Pixel', { lineBreak: false });
+  doc.font('medium').fontSize(8.6).fillColor(INK);
+  doc.text('TECHNOLOGIES', gx + markW + 13, 71, { characterSpacing: 3.6, lineBreak: false });
 
-  // Title
-  doc.font('extrabold').fontSize(60).fillColor(INK);
-  spacedCentered(doc, 'CERTIFICATE', cx, 86, 3);
+  medal(doc, W - 100, 82, 39);
 
-  // Ribbon: "OF COMPLETION"
-  const rw = 300, rh = 32, ry = 168;
-  const rx = cx - rw / 2;
-  doc.polygon([rx - 26, ry + 8], [rx + 4, ry + 8], [rx + 4, ry + rh + 8], [rx - 26, ry + rh + 8], [rx - 14, ry + rh / 2 + 8]).fill(ACCENT_DARK);
-  doc.polygon([rx + rw + 26, ry + 8], [rx + rw - 4, ry + 8], [rx + rw - 4, ry + rh + 8], [rx + rw + 26, ry + rh + 8], [rx + rw + 14, ry + rh / 2 + 8]).fill(ACCENT_DARK);
-  doc.polygon([rx, ry + rh], [rx + 4, ry + rh + 8], [rx + 4, ry + rh]).fill('#7a3a08');
-  doc.polygon([rx + rw, ry + rh], [rx + rw - 4, ry + rh + 8], [rx + rw - 4, ry + rh]).fill('#7a3a08');
-  const grad = doc.linearGradient(rx, ry, rx + rw, ry);
-  grad.stop(0, '#f08a2c').stop(0.5, '#fbb065').stop(1, '#f08a2c');
-  doc.rect(rx, ry, rw, rh).fill(grad);
-  doc.font('bold').fontSize(16).fillColor(INK);
-  spacedCentered(doc, 'OF COMPLETION', cx, ry + 6, 1.5);
+  // Title and divider
+  doc.font('serifSemi').fontSize(41).fillColor(INK);
+  centred('Certificate of Completion', 109);
+  const dy = 174;
+  doc.moveTo(cx - 205, dy).lineTo(cx - 12, dy).lineWidth(0.6).strokeColor(DIVIDER).stroke();
+  doc.moveTo(cx + 12, dy).lineTo(cx + 205, dy).stroke();
+  doc.polygon([cx, dy - 4.5], [cx + 4.5, dy], [cx, dy + 4.5], [cx - 4.5, dy]).fill(ACCENT);
+
+  doc.font('regular').fontSize(14).fillColor(INK);
+  centred('This is to certify that', 187);
 
   // Recipient
-  doc.font('semibold').fontSize(10.5).fillColor(INK);
-  spacedCentered(doc, 'PROUDLY PRESENTED TO', cx, 222, 1.6);
-
-  let nameSize = 46;
+  let nameSize = 38;
   doc.font('script');
-  while (nameSize > 26 && doc.fontSize(nameSize).widthOfString(cert.recipient_name) > 520) nameSize -= 2;
-  doc.fontSize(nameSize).fillColor(INK);
-  const nameW = doc.widthOfString(cert.recipient_name);
-  doc.text(cert.recipient_name, cx - nameW / 2, 286 - nameSize * 1.05, { lineBreak: false });
-  doc.moveTo(cx - 210, 292).lineTo(cx + 210, 292).lineWidth(0.8).strokeColor(INK).stroke();
+  while (nameSize > 24 && doc.fontSize(nameSize).widthOfString(cert.recipient_name) > 640) nameSize -= 1;
+  doc.fontSize(nameSize).fillColor(ACCENT);
+  centred(cert.recipient_name, 255 - nameSize * 1.1);
+  doc.moveTo(cx - 323, 262).lineTo(cx + 323, 262).lineWidth(0.7).strokeColor(DIVIDER).stroke();
 
-  // Body
-  const firstName = cert.recipient_name.split(/\s+/)[0];
-  // non-breaking spaces keep the date phrase on one line
-  const dates = formatRange(cert.start_date, cert.end_date).replace(/ /g, '\u00a0');
-  const paragraphs = program.body({ name: cert.recipient_name, firstName, cohort: cert.cohort, dates });
-  let y = 306;
-  for (const p of paragraphs) y = paragraph(doc, p, 110, y, W - 220, 10.5) + 7;
+  doc.font('regular').fontSize(12.5).fillColor(INK);
+  centred(program.completionLine, 277);
 
-  // Footer row: date | verification seal | signature
-  const baseY = 498;
-  const leftX = 196;
-  const rightX = W - 196;
+  doc.font('serifSemi').fontSize(29).fillColor(INK);
+  centred(program.title, 293);
 
-  doc.font('medium').fontSize(12).fillColor(INK);
-  const issued = formatDate(toIsoDate(cert.issued_at));
-  doc.text(issued, leftX - doc.widthOfString(issued) / 2, baseY - 20, { lineBreak: false });
-  doc.moveTo(leftX - 100, baseY).lineTo(leftX + 100, baseY).lineWidth(0.8).strokeColor(INK).stroke();
-  doc.font('semibold').fontSize(9.5).fillColor(INK);
-  spacedCentered(doc, 'DATE OF ISSUE', leftX, baseY + 8, 1.2);
+  // Cohort • dates
+  const dates = formatRange(cert.start_date, cert.end_date).replace(/^(from|on) /, '').replace(' to ', ' – ');
+  doc.font('serifBold').fontSize(13);
+  const left = cert.cohort;
+  const gap = 22;
+  const lw = doc.widthOfString(left);
+  const rw = doc.widthOfString(dates);
+  const startX = cx - (lw + gap + rw) / 2;
+  doc.fillColor(INK).text(left, startX, 336, { lineBreak: false });
+  doc.circle(startX + lw + gap / 2, 345.5, 2).fill(ACCENT);
+  doc.fillColor(INK).text(dates, startX + lw + gap, 336, { lineBreak: false });
 
-  const signature = path.join(dir, 'signature.png');
-  if (fs.existsSync(signature)) {
-    doc.image(signature, rightX - 70, baseY - 52, { fit: [140, 48], align: 'center', valign: 'bottom' });
-  } else {
-    doc.font('script').fontSize(30).fillColor(INK);
-    const sw = doc.widthOfString(SIGNER.name);
-    doc.text(SIGNER.name, rightX - sw / 2, baseY - 40, { lineBreak: false });
-  }
-  doc.moveTo(rightX - 100, baseY).lineTo(rightX + 100, baseY).lineWidth(0.8).strokeColor(INK).stroke();
-  doc.font('semibold').fontSize(9.5).fillColor(INK);
-  spacedCentered(doc, SIGNER.name.toUpperCase(), rightX, baseY + 8, 1.2);
-  doc.font('regular').fontSize(8.5).fillColor(BODY);
-  const role = `${SIGNER.title}, ${SIGNER.organization}`;
-  doc.text(role, rightX - doc.widthOfString(role) / 2, baseY + 22, { lineBreak: false });
+  // Short description
+  const line = program.body({ name: cert.recipient_name, firstName: cert.recipient_name.split(/\s+/)[0], cohort: cert.cohort, dates })
+    .map((r) => r.text)
+    .join('');
+  doc.font('serif').fontSize(11.5).fillColor(BODY);
+  doc.text(line, 120, 372, { width: W - 240, align: 'center', lineGap: 3 });
 
-  // Verification seal with the QR code
-  const sy = 484;
-  doc.circle(cx, sy, 52).lineWidth(2).strokeColor(ACCENT).stroke();
-  doc.circle(cx, sy, 49.5).fill('#ffffff');
-  doc.circle(cx, sy, 37).lineWidth(0.8).strokeColor(ACCENT).stroke();
-  ringText(doc, '• SCAN TO VERIFY • NILEPIXEL TECHNOLOGIES ', cx, sy, 40.5, 5.8);
-  drawQr(doc, verifyUrl(cert.code), cx, sy, 48);
-  doc.font('semibold').fontSize(8).fillColor(INK);
-  spacedCentered(doc, `ID ${cert.code}`, cx, sy + 56, 0.8);
-  doc.font('regular').fontSize(6.8).fillColor(MUTED);
-  const site = `Verify at ${PUBLIC_SITE_URL.replace(/^https?:\/\//, '')}/verify`;
-  doc.text(site, cx - doc.widthOfString(site) / 2, sy + 66, { lineBreak: false });
+  // Footer: signature | QR | signature, with thin dividers
+  const lineY = 497;
+  drawSigner(doc, dir, SIGNERS[0], 186, lineY);
+  drawSigner(doc, dir, SIGNERS[1], W - 186, lineY);
+  doc.lineWidth(0.6).strokeColor(LINE);
+  doc.moveTo(319, 474).lineTo(319, 538).stroke();
+  doc.moveTo(W - 319, 474).lineTo(W - 319, 538).stroke();
+
+  const q = 50;
+  const qy = 464;
+  doc.roundedRect(cx - q / 2 - 6, qy - 6, q + 12, q + 12, 5).lineWidth(1.1).strokeColor(ACCENT).stroke();
+  drawQr(doc, verifyUrl(cert.code), cx, qy + q / 2, q);
+  doc.font('medium').fontSize(9).fillColor(INK);
+  centred('Scan to Verify', qy + q + 12);
+  doc.font('semibold').fontSize(9).fillColor(INK);
+  centred(`ID ${cert.code}`, qy + q + 24);
 
   doc.end();
   return doc;

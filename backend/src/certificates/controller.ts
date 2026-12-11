@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer';
 import { query, getOne, run } from '../config/database.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { logActivity } from '../controllers/index.js';
-import { PROGRAMS, DEFAULT_PROGRAM, SIGNER } from './programs.js';
+import { PROGRAMS, DEFAULT_PROGRAM, SIGNER, SIGNERS } from './programs.js';
 import { renderCertificate, renderCertificateBuffer, certificateFileName, verifyUrl, PUBLIC_SITE_URL } from './pdf.js';
 
 const TELEGRAM_URL = 'https://t.me/NilePixelTech';
@@ -148,6 +148,7 @@ export const getCertificateMeta = async (_req: AuthRequest, res: Response) => {
     programs: Object.values(PROGRAMS).map((p) => ({ key: p.key, title: p.title, defaultCohort: p.defaultCohort, defaultStart: p.defaultStart, defaultEnd: p.defaultEnd })),
     cohorts: cohorts.map((r: any) => r.cohort),
     signer: SIGNER,
+    signers: SIGNERS.map(({ name, title }) => ({ name, title })),
     verifyBase: `${PUBLIC_SITE_URL}/verify`,
     emailConfigured: !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS),
   });
