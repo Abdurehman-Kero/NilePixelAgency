@@ -5,7 +5,7 @@ import { query, getOne, run } from '../config/database.js';
 import { sendMail, isEmailConfigured } from '../config/mailer.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { logActivity } from '../controllers/index.js';
-import { PROGRAMS, DEFAULT_PROGRAM, SIGNER, SIGNERS } from './programs.js';
+import { PROGRAMS, DEFAULT_PROGRAM, SIGNER, SIGNERS, ORGANIZATION } from './programs.js';
 import { renderCertificate, renderCertificateBuffer, certificateFileName, verifyUrl, PUBLIC_SITE_URL } from './pdf.js';
 
 const TELEGRAM_URL = 'https://t.me/NilePixelTech';
@@ -292,8 +292,7 @@ async function sendCertificateEmail(c: any) {
       `Stay connected for future programmes and updates on our Telegram channel: ${TELEGRAM_URL}`,
       '',
       'Congratulations again,',
-      `${SIGNER.name}`,
-      `${SIGNER.title}, ${SIGNER.organization}`,
+      `${ORGANIZATION} Team`,
     ].join('\n'),
     html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1f2a44;max-width:560px">
 <p>Hi ${esc(first)},</p>
@@ -303,7 +302,7 @@ Certificate ID: <b>${esc(c.code)}</b><br>
 Anyone can confirm it is genuine by scanning the QR code on the certificate or visiting
 <a href="${esc(link)}" style="color:#dc6a12">${esc(link)}</a>.</p>
 <p>Stay connected for future programmes and updates on our <a href="${TELEGRAM_URL}" style="color:#dc6a12">Telegram channel</a>.</p>
-<p>Congratulations again,<br><b>${esc(SIGNER.name)}</b><br>${esc(SIGNER.title)}, ${esc(SIGNER.organization)}</p></div>`,
+<p>Congratulations again,<br><b>${esc(ORGANIZATION)} Team</b></p></div>`,
     attachments: [{ filename: certificateFileName(c), content: pdf }],
   });
   await run(`UPDATE certificates SET emailed_at = CURRENT_TIMESTAMP WHERE id = ?`, [c.id]);
