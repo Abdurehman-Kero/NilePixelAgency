@@ -175,7 +175,7 @@ function medal(doc: PDFKit.PDFDocument, cx: number, cy: number, r: number) {
 function drawSigner(doc: PDFKit.PDFDocument, dir: string, s: (typeof SIGNERS)[number], x: number, lineY: number) {
   const file = path.join(dir, 'signatures', s.signatureFile);
   if (fs.existsSync(file)) {
-    doc.image(file, x - 75, lineY - 60, { fit: [150, 56], align: 'center', valign: 'bottom' });
+    doc.image(file, x - 90, lineY - 82, { fit: [180, 78], align: 'center', valign: 'bottom' });
   } else {
     doc.font('script').fontSize(25).fillColor(SIGN_INK);
     doc.text(s.name, x - doc.widthOfString(s.name) / 2, lineY - 38, { lineBreak: false });

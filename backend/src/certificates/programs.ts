@@ -48,13 +48,13 @@ export const ORGANIZATION = 'NilePixel Technologies';
 export const SIGNERS: Signer[] = [
   {
     name: 'Abdurehman Kero',
-    title: 'Co-Founder & General Manager',
+    title: 'General Manager',
     signatureFile: 'abdurehman-kero.png',
   },
   {
-    name: 'Miftah Yebrahim',
-    title: 'Co-Founder & Head of Marketing',
-    signatureFile: 'miftah-yebrahim.png',
+    name: 'Miftah Ebrahim',
+    title: 'Head of Marketing',
+    signatureFile: 'miftah-ebrahim.png',
   },
 ];
 
