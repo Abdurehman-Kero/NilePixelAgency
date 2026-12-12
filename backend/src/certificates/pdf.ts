@@ -304,9 +304,6 @@ export function renderCertificate(cert: CertificateData, out: NodeJS.WritableStr
   centred('Scan to Verify', qy + q + 12);
   doc.font('semibold').fontSize(9).fillColor(INK);
   centred(`ID ${cert.code}`, qy + q + 24);
-  const issued = (cert.issued_at instanceof Date ? cert.issued_at.toISOString() : String(cert.issued_at)).slice(0, 10);
-  doc.font('regular').fontSize(8.4).fillColor(BODY);
-  centred(`Issued ${formatDate(issued)}`, qy + q + 37);
 
   doc.end();
   return doc;
