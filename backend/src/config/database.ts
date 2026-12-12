@@ -1,5 +1,6 @@
 import pg from 'pg';
 import bcrypt from 'bcryptjs';
+import crypto from 'crypto';
 import dotenv from 'dotenv';
 dotenv.config();
 
@@ -359,9 +360,17 @@ export const initDatabase = async () => {
       )
     `);
 
-    const admin = await getOne(`SELECT * FROM users WHERE email = $1`, ['admin@nilepixel.com']);
-    if (!admin) {
-      const passwordHash = await bcrypt.hash('Admin@123', 10);
+    // Seed only a brand-new, empty database. The first admin's login comes from ADMIN_EMAIL and
+    // ADMIN_PASSWORD; without a password a random one is generated and printed once in the logs.
+    const anyUser = await getOne(`SELECT id FROM users LIMIT 1`);
+    if (!anyUser) {
+      const adminEmail = process.env.ADMIN_EMAIL || 'contact@nilepixel.et';
+      let adminPassword = process.env.ADMIN_PASSWORD || '';
+      if (!adminPassword) {
+        adminPassword = crypto.randomBytes(12).toString('base64url');
+        console.warn(`[setup] Created admin ${adminEmail} with a generated password: ${adminPassword} (change it after first login)`);
+      }
+      const passwordHash = await bcrypt.hash(adminPassword, 10);
       
       await run(`INSERT INTO roles (uuid, name, description) VALUES ('role-admin', 'Administrator', 'Full access')`);
       await run(`INSERT INTO roles (uuid, name, description) VALUES ('role-editor', 'Editor', 'Content management')`);
@@ -369,8 +378,8 @@ export const initDatabase = async () => {
 
       await run(`
         INSERT INTO users (uuid, first_name, last_name, email, password_hash, role_id, is_active, email_verified)
-        VALUES ('usr-admin-001', 'Admin', 'NilePixel', 'admin@nilepixel.com', $1, 1, 1, 1)
-      `, [passwordHash]);
+        VALUES ('usr-admin-001', 'Admin', 'NilePixel', $2, $1, 1, 1, 1)
+      `, [passwordHash, adminEmail]);
 
       const defaultSettings = [
         ['company_name', 'NilePixel Technologies', 'general'],
@@ -534,8 +543,8 @@ export const initDatabase = async () => {
 
       await run(`
         INSERT INTO activity_logs (user_id, user_email, action, module, details, ip_address)
-        VALUES (1, 'admin@nilepixel.com', 'SYSTEM_INITIALIZED', 'database', 'NilePixel database initial seed complete', '127.0.0.1')
-      `);
+        VALUES (1, $1, 'SYSTEM_INITIALIZED', 'database', 'NilePixel database initial seed complete', '127.0.0.1')
+      `, [adminEmail]);
 
       console.log('NilePixel PostgreSQL schema & initial seed data initialized successfully!');
     }

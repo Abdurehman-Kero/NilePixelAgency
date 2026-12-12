@@ -29,7 +29,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
  try {
  setUser(JSON.parse(savedUser));
  } catch {
- setUser({ email: 'admin@nilepixel.com' });
+ setUser({ email: 'contact@nilepixel.et' });
  }
  }
  setLoading(false);

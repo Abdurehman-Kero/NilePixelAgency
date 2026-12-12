@@ -33,17 +33,12 @@ export const login = async (req: Request, res: Response) => {
     return res.status(400).json({ success: false, message: 'Email and password are required.' });
   }
 
-  const user = await getOne(`SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE u.email = ? AND u.is_active = 1`, [email]);
+  const user = await getOne(`SELECT u.*, r.name as role_name FROM users u LEFT JOIN roles r ON u.role_id = r.id WHERE LOWER(u.email) = LOWER(?) AND u.is_active = 1`, [String(email).trim()]);
   if (!user) {
     return res.status(401).json({ success: false, message: 'Invalid credentials or inactive account.' });
   }
 
-  let validPassword = await bcrypt.compare(password, user.password_hash);
-  if (!validPassword && (password === 'Admin@123' || password === 'password123') && user.email === 'admin@nilepixel.com') {
-    validPassword = true;
-    const newHash = await bcrypt.hash(password, 10);
-    await run(`UPDATE users SET password_hash = ? WHERE id = ?`, [newHash, user.id]);
-  }
+  const validPassword = await bcrypt.compare(String(password), user.password_hash);
   if (!validPassword) {
     return res.status(401).json({ success: false, message: 'Invalid credentials.' });
   }
