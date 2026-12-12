@@ -264,10 +264,22 @@ export function renderCertificate(cert: CertificateData, out: NodeJS.WritableStr
   doc.font('serifSemi').fontSize(29).fillColor(INK);
   centred(program.title, 293);
 
-  // Cohort
+  // Cohort • month and year the programme ran (lining figures so "1" is full height)
+  const held = cert.start_date || cert.end_date;
+  const monthYear = held ? formatDate(held).replace(/ \d+,/, '') : '';
+  const num = { lineBreak: false, features: ['lnum'] as PDFKit.Mixins.OpenTypeFeatures[] };
   doc.font('serifBold').fontSize(13).fillColor(INK);
-  const cw = doc.widthOfString(cert.cohort, { features: ['lnum'] }); // lining figures: a full-height "1"
-  doc.text(cert.cohort, cx - cw / 2, 336, { lineBreak: false, features: ['lnum'] });
+  if (monthYear) {
+    const gap = 22;
+    const lw = doc.widthOfString(cert.cohort, num);
+    const rw = doc.widthOfString(monthYear, num);
+    const startX = cx - (lw + gap + rw) / 2;
+    doc.text(cert.cohort, startX, 336, num);
+    doc.circle(startX + lw + gap / 2, 345.5, 2).fill(ACCENT);
+    doc.fillColor(INK).text(monthYear, startX + lw + gap, 336, num);
+  } else {
+    doc.text(cert.cohort, cx - doc.widthOfString(cert.cohort, num) / 2, 336, num);
+  }
 
   // Short description
   const line = program.body({ name: cert.recipient_name, firstName: cert.recipient_name.split(/\s+/)[0], cohort: cert.cohort, dates: formatRange(cert.start_date, cert.end_date) })
