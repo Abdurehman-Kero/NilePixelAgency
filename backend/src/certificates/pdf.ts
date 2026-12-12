@@ -264,20 +264,13 @@ export function renderCertificate(cert: CertificateData, out: NodeJS.WritableStr
   doc.font('serifSemi').fontSize(29).fillColor(INK);
   centred(program.title, 293);
 
-  // Cohort • dates
-  const dates = formatRange(cert.start_date, cert.end_date).replace(/^(from|on) /, '').replace(' to ', ' – ');
-  doc.font('serifBold').fontSize(13);
-  const left = cert.cohort;
-  const gap = 22;
-  const lw = doc.widthOfString(left);
-  const rw = doc.widthOfString(dates);
-  const startX = cx - (lw + gap + rw) / 2;
-  doc.fillColor(INK).text(left, startX, 336, { lineBreak: false });
-  doc.circle(startX + lw + gap / 2, 345.5, 2).fill(ACCENT);
-  doc.fillColor(INK).text(dates, startX + lw + gap, 336, { lineBreak: false });
+  // Cohort
+  doc.font('serifBold').fontSize(13).fillColor(INK);
+  const cw = doc.widthOfString(cert.cohort, { features: ['lnum'] }); // lining figures: a full-height "1"
+  doc.text(cert.cohort, cx - cw / 2, 336, { lineBreak: false, features: ['lnum'] });
 
   // Short description
-  const line = program.body({ name: cert.recipient_name, firstName: cert.recipient_name.split(/\s+/)[0], cohort: cert.cohort, dates })
+  const line = program.body({ name: cert.recipient_name, firstName: cert.recipient_name.split(/\s+/)[0], cohort: cert.cohort, dates: formatRange(cert.start_date, cert.end_date) })
     .map((r) => r.text)
     .join('');
   doc.font('serif').fontSize(11.5).fillColor(BODY);

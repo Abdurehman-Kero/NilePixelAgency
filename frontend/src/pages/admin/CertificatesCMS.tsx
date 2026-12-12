@@ -262,7 +262,7 @@ export const CertificatesCMS: React.FC = () => {
 
         {meta && !meta.emailConfigured && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
-            Email sending is not configured on the server (SMTP settings). Downloading works; emailing will fail until it is set up.
+            Email sending is not configured on the server (add BREVO_API_KEY on Render). Downloading works; emailing will fail until it is set up.
           </div>
         )}
 
@@ -485,7 +485,7 @@ const IssueModal: React.FC<{ meta: Meta; onClose: () => void; onDone: (c: Certif
   );
 };
 
-const TEMPLATE = 'name,email,cohort\nHanan Abdulkadir Mohammed,hanan@example.com,Cohort A\n';
+const TEMPLATE = 'name,email,cohort\nHanan Abdulkadir Mohammed,hanan@example.com,Cohort 1\n';
 
 const BulkModal: React.FC<{ meta: Meta; onClose: () => void; onDone: () => void }> = ({ meta, onClose, onDone }) => {
   const [program, setProgram] = useState(defaultsFor(meta));

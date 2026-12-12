@@ -1,8 +1,8 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
 import archiver from 'archiver';
-import nodemailer from 'nodemailer';
 import { query, getOne, run } from '../config/database.js';
+import { sendMail, isEmailConfigured } from '../config/mailer.js';
 import { AuthRequest } from '../middleware/auth.js';
 import { logActivity } from '../controllers/index.js';
 import { PROGRAMS, DEFAULT_PROGRAM, SIGNER, SIGNERS } from './programs.js';
@@ -150,7 +150,7 @@ export const getCertificateMeta = async (_req: AuthRequest, res: Response) => {
     signer: SIGNER,
     signers: SIGNERS.map(({ name, title }) => ({ name, title })),
     verifyBase: `${PUBLIC_SITE_URL}/verify`,
-    emailConfigured: !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS),
+    emailConfigured: isEmailConfigured(),
   });
 };
 
@@ -271,14 +271,6 @@ export const downloadCertificatesZip = async (req: AuthRequest, res: Response) =
 
 // ---------- email ----------
 
-const transport = () =>
-  nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: parseInt(process.env.SMTP_PORT || '587', 10),
-    secure: process.env.SMTP_PORT === '465',
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-  });
-
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
 
 async function sendCertificateEmail(c: any) {
@@ -286,8 +278,7 @@ async function sendCertificateEmail(c: any) {
   const first = c.recipient_name.split(' ')[0];
   const link = verifyUrl(c.code);
   const pdf = await renderCertificateBuffer(c);
-  await transport().sendMail({
-    from: process.env.SMTP_FROM || `"NilePixel Technologies" <${process.env.SMTP_USER}>`,
+  await sendMail({
     to: c.recipient_email,
     subject: `Your Certificate of Completion: ${program}`,
     text: [
@@ -313,13 +304,13 @@ Anyone can confirm it is genuine by scanning the QR code on the certificate or v
 <a href="${esc(link)}" style="color:#dc6a12">${esc(link)}</a>.</p>
 <p>Stay connected for future programmes and updates on our <a href="${TELEGRAM_URL}" style="color:#dc6a12">Telegram channel</a>.</p>
 <p>Congratulations again,<br><b>${esc(SIGNER.name)}</b><br>${esc(SIGNER.title)}, ${esc(SIGNER.organization)}</p></div>`,
-    attachments: [{ filename: certificateFileName(c), content: pdf, contentType: 'application/pdf' }],
+    attachments: [{ filename: certificateFileName(c), content: pdf }],
   });
   await run(`UPDATE certificates SET emailed_at = CURRENT_TIMESTAMP WHERE id = ?`, [c.id]);
 }
 
 export const emailCertificate = async (req: AuthRequest, res: Response) => {
-  if (!process.env.SMTP_HOST) return fail(res, 503, 'Email is not configured on the server (SMTP settings missing).');
+  if (!isEmailConfigured()) return fail(res, 503, 'Email is not configured on the server.');
   const c = await getOne(`SELECT * FROM certificates WHERE id = ?`, [req.params.id]);
   if (!c) return fail(res, 404, 'Certificate not found.');
   if (c.status !== 'valid') return fail(res, 409, 'Revoked certificates cannot be sent.');
@@ -352,13 +343,13 @@ async function drainEmailQueue() {
       emailProgress.failures.push({ code: c.code, reason: err?.message || 'unknown error' });
       if (emailProgress.failures.length > 50) emailProgress.failures.shift();
     }
-    await new Promise((r) => setTimeout(r, 1500)); // stay well inside SMTP rate limits
+    await new Promise((r) => setTimeout(r, 1500)); // stay well inside the provider's rate limits
   }
   emailWorker = null;
 }
 
 export const emailCertificatesBulk = async (req: AuthRequest, res: Response) => {
-  if (!process.env.SMTP_HOST) return fail(res, 503, 'Email is not configured on the server (SMTP settings missing).');
+  if (!isEmailConfigured()) return fail(res, 503, 'Email is not configured on the server.');
   const ids: number[] = (Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter(Number.isInteger);
   if (!ids.length) return fail(res, 400, 'Select at least one certificate.');
   const eligible = await query(

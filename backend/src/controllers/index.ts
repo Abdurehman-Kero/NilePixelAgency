@@ -403,7 +403,7 @@ export const deleteTestimonial = async (req: AuthRequest, res: Response) => {
   return sendSuccess(res, 'Testimonial deleted successfully.');
 };
 
-import nodemailer from 'nodemailer';
+import { sendMail, isEmailConfigured } from '../config/mailer.js';
 
 // --- CONTACT SUBMISSIONS & CAREERS ---
 export const submitContactForm = async (req: Request, res: Response) => {
@@ -418,41 +418,28 @@ export const submitContactForm = async (req: Request, res: Response) => {
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'new')
   `, [uuid, name, email, phone, company, budget, service, message, req.ip]);
 
-  try {
-    if (process.env.SMTP_HOST) {
-      const transporter = nodemailer.createTransport({
-        host: process.env.SMTP_HOST,
-        port: parseInt(process.env.SMTP_PORT || '587'),
-        auth: {
-          user: process.env.SMTP_USER,
-          pass: process.env.SMTP_PASS,
-        },
-      });
-
-      const info = await transporter.sendMail({
-        from: '"NilePixel Technologies" <noreply@nilepixel.com>',
-        to: 'keroabdurehman@gmail.com', // User requested keroabdurehman@gmail.com
-        subject: `New Project Inquiry from ${name}`,
-        text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone}\nCompany: ${company}\nService: ${service}\n\nMessage:\n${message}`,
-        html: `
+  // Notify the team without making the visitor wait for the email to go out.
+  if (isEmailConfigured()) {
+    const esc = (v: unknown) => String(v ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]!));
+    sendMail({
+      to: process.env.CONTACT_NOTIFY_EMAIL || 'keroabdurehman@gmail.com',
+      replyTo: email,
+      subject: `New Project Inquiry from ${name}`,
+      text: `Name: ${name}\nEmail: ${email}\nPhone: ${phone}\nCompany: ${company}\nService: ${service}\n\nMessage:\n${message}`,
+      html: `
           <h3>New Contact Submission - NilePixel</h3>
-          <p><strong>Name:</strong> ${name}</p>
-          <p><strong>Email:</strong> ${email}</p>
-          <p><strong>Phone:</strong> ${phone || 'N/A'}</p>
-          <p><strong>Company:</strong> ${company || 'N/A'}</p>
-          <p><strong>Service:</strong> ${service || 'N/A'}</p>
+          <p><strong>Name:</strong> ${esc(name)}</p>
+          <p><strong>Email:</strong> ${esc(email)}</p>
+          <p><strong>Phone:</strong> ${esc(phone || 'N/A')}</p>
+          <p><strong>Company:</strong> ${esc(company || 'N/A')}</p>
+          <p><strong>Service:</strong> ${esc(service || 'N/A')}</p>
           <hr/>
           <p><strong>Message:</strong></p>
-          <p>${message}</p>
-        `
-      });
-      console.log('Email sent: %s', info.messageId);
-    } else {
-      console.log('SMTP_HOST not configured. Skipping email notification for contact submission.');
-    }
-  } catch (error) {
-    console.error('Failed to send email:', error);
-    // Don't block the UI response if email fails
+          <p style="white-space:pre-wrap">${esc(message)}</p>
+        `,
+    }).catch((error) => console.error('Failed to send contact notification:', error));
+  } else {
+    console.log('Email is not configured. Skipping email notification for contact submission.');
   }
 
   return sendSuccess(res, 'Your consultation request has been submitted successfully. Our engineering team will contact you within 24 hours.', { uuid }, 201);

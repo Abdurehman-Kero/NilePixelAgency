@@ -23,10 +23,10 @@ export const PROGRAMS: Record<string, ProgramTemplate> = {
   'ai-web-bootcamp': {
     key: 'ai-web-bootcamp',
     title: 'AI Web Development Bootcamp',
-    defaultCohort: 'Cohort A',
+    defaultCohort: 'Cohort 1',
     defaultStart: '2026-11-07',
     defaultEnd: '2026-11-09',
-    completionLine: 'has successfully completed all live sessions of the',
+    completionLine: 'has successfully completed the',
     body: () => [
       { text: 'In recognition of successfully completing hands-on training in building\nand deploying full-stack web applications with modern AI tools.' },
     ],

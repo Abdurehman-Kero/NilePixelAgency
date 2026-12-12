@@ -31,14 +31,6 @@ const longDate = (v?: string | null) => {
   const [y, m, d] = v.slice(0, 10).split('-').map(Number);
   return `${MONTHS[m - 1]} ${d}, ${y}`;
 };
-const range = (a?: string | null, b?: string | null) => {
-  if (!a || !b || a === b) return longDate(a || b);
-  const [ay, am, ad] = a.split('-').map(Number);
-  const [by, bm, bd] = b.split('-').map(Number);
-  if (ay === by && am === bm) return `${MONTHS[am - 1]} ${ad} to ${bd}, ${ay}`;
-  return `${longDate(a)} to ${longDate(b)}`;
-};
-
 const Detail: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <div className="border-t border-line py-3 sm:flex sm:items-baseline sm:justify-between sm:gap-6">
     <dt className="text-xs font-medium uppercase tracking-[0.12em] text-muted">{label}</dt>
@@ -134,7 +126,6 @@ export const VerifyCertificate: React.FC = () => {
                 <dl className="mt-6">
                   <Detail label="Programme" value={state.cert.program_title} />
                   <Detail label="Cohort" value={state.cert.cohort} />
-                  {state.cert.start_date && <Detail label="Held" value={range(state.cert.start_date, state.cert.end_date)} />}
                   <Detail label="Issued" value={longDate(state.cert.issued_at)} />
                   <Detail label="Certificate ID" value={<span className="font-mono">{state.cert.code}</span>} />
                 </dl>
